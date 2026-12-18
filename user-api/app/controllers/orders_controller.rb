@@ -17,6 +17,14 @@ class OrdersController < ApplicationController
     })
   end
 
+  def show
+    @order = current_user.orders.includes(:address, order_items: :product).find(params[:id])
+    
+    render_success({
+      order: order_data(@order, detailed: true)
+    })
+  end
+
   # 注文作成。在庫チェック→在庫減算→注文作成をトランザクションで実行
   def create
     address = current_user.addresses.find(params[:address_id])
