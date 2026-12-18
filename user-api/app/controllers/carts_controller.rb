@@ -70,7 +70,7 @@ class CartsController < ApplicationController
             sku: item.product.sku,
             stock_quantity: item.product.stock_quantity,
             is_active: item.product.is_active,
-            main_image: item.product.main_image&.url
+            main_image: item.product.main_image
           },
           quantity: item.quantity,
           price: item.product.price.to_f,
