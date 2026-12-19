@@ -39,8 +39,7 @@ class Order < ApplicationRecord
 
     transaction do
       order_items.each do |item|
-        product = item.product
-        product.increment!(:stock_quantity, item.quantity)
+        item.product.restore_stock(item.quantity)
       end
 
       update!(status: :cancelled)
@@ -60,7 +59,7 @@ class Order < ApplicationRecord
       order_items.create!(
         product: cart_item.product,
         quantity: cart_item.quantity,
-        price: cart_item.product.price
+        price: cart_item.product.effective_price
       )
     end
 
