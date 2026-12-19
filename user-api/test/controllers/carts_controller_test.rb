@@ -27,6 +27,19 @@ class CartsControllerTest < ActionDispatch::IntegrationTest
     assert_equal true, data[:success]
   end
 
+  def test_add_item_with_image
+    @product.update!(images: ['/images/placeholder.jpg'])
+
+    post '/api/cart/items', params: {
+      product_id: @product.id,
+      quantity: 1
+    }.to_json, headers: @headers
+
+    assert_equal 200, response.status
+    item = json_response[:data][:cart][:items].first
+    assert_equal '/images/placeholder.jpg', item[:product][:main_image]
+  end
+
   def test_remove_item
     @user.cart.add_item(@product, 2)
 

@@ -26,6 +26,7 @@ export interface User {
   is_active: boolean;
   order_count?: number;
   total_spent?: number;
+  email_verified?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -40,6 +41,7 @@ export interface Product {
   name: string;
   description: string;
   price: number;
+  sale_price?: number | null;
   category_id: number;
   category?: Category;
   sku: string;
@@ -55,6 +57,7 @@ export interface ProductForm {
   name: string;
   description: string;
   price: number;
+  sale_price?: number | null;
   stock_quantity: number;
   category_id: number;
   sku?: string;
