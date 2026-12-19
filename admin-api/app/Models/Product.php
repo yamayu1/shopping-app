@@ -166,10 +166,10 @@ class Product extends Model implements AuditableContract
     public function getProfitMargin(): float
     {
         $price = $this->effective_price;
-        if (!$this->cost_price || $this->price <= 0) {
+        if (!$this->cost_price || $price <= 0) {
             return 0;
         }
-        return round((($this->price - $this->cost_price) / $this->price) * 100, 2);
+        return round((($price - $this->cost_price) / $price) * 100, 2);
     }
 
     public function releaseStock(int $quantity): bool
