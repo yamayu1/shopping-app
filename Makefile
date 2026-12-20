@@ -34,6 +34,7 @@ clean:
 
 # プロジェクトのセットアップ（初回セットアップ）
 setup: build
+	cp -n .env.example .env 2>/dev/null || true
 	docker-compose up -d mysql redis
 	@echo "MySQLの起動を待機中..."
 	@sleep 15
@@ -99,3 +100,7 @@ docs:
 db-reset:
 	docker-compose run --rm rails_api bundle exec rails db:drop db:create db:migrate db:seed
 	docker-compose run --rm laravel_admin php artisan migrate:fresh --seed --force
+
+# フロントエンドの型チェック
+type-check:
+	docker-compose run --rm frontend npm run type-check

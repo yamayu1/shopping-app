@@ -8,6 +8,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use App\Http\Requests\Order\UpdateOrderStatusRequest;
+use App\Http\Requests\Order\UpdatePaymentStatusRequest;
+use App\Http\Requests\Order\BulkUpdateOrderStatusRequest;
 
 class OrderController extends Controller
 {
@@ -97,27 +100,9 @@ class OrderController extends Controller
             'order' => $order
         ]);
     }
-    public function updateStatus(Request $request, string $orderNumber): JsonResponse
+    public function updateStatus(UpdateOrderStatusRequest $request, string $orderNumber): JsonResponse
     {
         try {
-            $validator = Validator::make($request->all(), [
-                'status' => 'required|string|in:' . implode(',', [
-                    Order::STATUS_PENDING,
-                    Order::STATUS_CONFIRMED,
-                    Order::STATUS_PROCESSING,
-                    Order::STATUS_SHIPPED,
-                    Order::STATUS_DELIVERED,
-                    Order::STATUS_CANCELLED,
-                    Order::STATUS_REFUNDED
-                ]),
-                'notes' => 'nullable|string|max:1000',
-                'tracking_number' => 'nullable|string|max:255',
-            ]);
-
-            if ($validator->fails()) {
-                return $this->errorResponse('Validation failed', $validator->errors(), 422);
-            }
-
             $order = Order::where('order_number', $orderNumber)->firstOrFail();
             $oldStatus = $order->status;
             $newStatus = $request->status;
@@ -169,19 +154,9 @@ class OrderController extends Controller
             return $this->errorResponse('Failed to update order status', $e->getMessage(), 500);
         }
     }
-    public function updatePaymentStatus(Request $request, string $orderNumber): JsonResponse
+    public function updatePaymentStatus(UpdatePaymentStatusRequest $request, string $orderNumber): JsonResponse
     {
         try {
-            $validator = Validator::make($request->all(), [
-                'payment_status' => 'required|string|in:pending,paid,failed,refunded,partially_refunded',
-                'payment_reference' => 'nullable|string|max:255',
-                'notes' => 'nullable|string|max:1000',
-            ]);
-
-            if ($validator->fails()) {
-                return $this->errorResponse('Validation failed', $validator->errors(), 422);
-            }
-
             $order = Order::where('order_number', $orderNumber)->firstOrFail();
 
             $order->update([
@@ -209,27 +184,36 @@ class OrderController extends Controller
             $dateTo = $request->get('date_to', now()->toDateString());
 
             $baseQuery = Order::whereBetween('created_at', [$dateFrom, $dateTo]);
+            
+            $statusCounts = (clone $baseQuery)
+                ->select('status', DB::raw('COUNT(*) as total'))
+                ->groupBy('status')
+                ->pluck('total', 'status');
+
+            $paymentStatusCounts = (clone $baseQuery)
+                ->select('payment_status', DB::raw('COUNT(*) as total'))
+                ->groupBy('payment_status')
+                ->pluck('total', 'payment_status');
 
             $statistics = [
                 'total_orders' => (clone $baseQuery)->count(),
                 'total_revenue' => (clone $baseQuery)->sum('total_amount'),
                 'average_order_value' => (clone $baseQuery)->avg('total_amount'),
-                
                 'orders_by_status' => [
-                    'pending' => (clone $baseQuery)->where('status', Order::STATUS_PENDING)->count(),
-                    'confirmed' => (clone $baseQuery)->where('status', Order::STATUS_CONFIRMED)->count(),
-                    'processing' => (clone $baseQuery)->where('status', Order::STATUS_PROCESSING)->count(),
-                    'shipped' => (clone $baseQuery)->where('status', Order::STATUS_SHIPPED)->count(),
-                    'delivered' => (clone $baseQuery)->where('status', Order::STATUS_DELIVERED)->count(),
-                    'cancelled' => (clone $baseQuery)->where('status', Order::STATUS_CANCELLED)->count(),
-                    'refunded' => (clone $baseQuery)->where('status', Order::STATUS_REFUNDED)->count(),
+                    'pending' => $statusCounts->get(Order::STATUS_PENDING, 0),
+                    'confirmed' => $statusCounts->get(Order::STATUS_CONFIRMED, 0),
+                    'processing' => $statusCounts->get(Order::STATUS_PROCESSING, 0),
+                    'shipped' => $statusCounts->get(Order::STATUS_SHIPPED, 0),
+                    'delivered' => $statusCounts->get(Order::STATUS_DELIVERED, 0),
+                    'cancelled' => $statusCounts->get(Order::STATUS_CANCELLED, 0),
+                    'refunded' => $statusCounts->get(Order::STATUS_REFUNDED, 0),
                 ],
 
                 'payment_status' => [
-                    'pending' => (clone $baseQuery)->where('payment_status', 'pending')->count(),
-                    'paid' => (clone $baseQuery)->where('payment_status', 'paid')->count(),
-                    'failed' => (clone $baseQuery)->where('payment_status', 'failed')->count(),
-                    'refunded' => (clone $baseQuery)->where('payment_status', 'refunded')->count(),
+                    'pending' => $paymentStatusCounts->get('pending', 0),
+                    'paid' => $paymentStatusCounts->get('paid', 0),
+                    'failed' => $paymentStatusCounts->get('failed', 0),
+                    'refunded' => $paymentStatusCounts->get('refunded', 0),
                 ],
             ];
 
@@ -267,28 +251,9 @@ class OrderController extends Controller
             return $this->errorResponse('Failed to retrieve order statistics', $e->getMessage(), 500);
         }
     }
-    public function bulkUpdateStatus(Request $request): JsonResponse
+    public function bulkUpdateStatus(BulkUpdateOrderStatusRequest $request): JsonResponse
     {
         try {
-            $validator = Validator::make($request->all(), [
-                'order_numbers' => 'required|array|min:1',
-                'order_numbers.*' => 'required|string|exists:orders,order_number',
-                'status' => 'required|string|in:' . implode(',', [
-                    Order::STATUS_PENDING,
-                    Order::STATUS_CONFIRMED,
-                    Order::STATUS_PROCESSING,
-                    Order::STATUS_SHIPPED,
-                    Order::STATUS_DELIVERED,
-                    Order::STATUS_CANCELLED,
-                    Order::STATUS_REFUNDED
-                ]),
-                'notes' => 'nullable|string|max:1000',
-            ]);
-
-            if ($validator->fails()) {
-                return $this->errorResponse('Validation failed', $validator->errors(), 422);
-            }
-
             $newStatus = $request->status;
 
             DB::beginTransaction();
