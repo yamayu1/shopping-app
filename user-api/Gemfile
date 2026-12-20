@@ -11,6 +11,7 @@ gem 'rack-cors'
 gem 'kaminari'
 gem 'active_storage_validations'
 gem 'valid_email2'
+gem 'rails-i18n', '~> 7.0'
 
 group :test do
   gem 'minitest'

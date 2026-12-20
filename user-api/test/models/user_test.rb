@@ -12,7 +12,7 @@ class UserTest < ActiveSupport::TestCase
   def test_email_is_required
     @user.email = nil
     refute @user.valid?
-    assert_includes @user.errors[:email], "can't be blank"
+    assert_includes @user.errors[:email], "を入力してください"
   end
 
   def test_email_must_be_unique

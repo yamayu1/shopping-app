@@ -17,6 +17,9 @@ module ShoppingUserApi
     # タイムゾーン
     config.time_zone = 'Tokyo'
 
+    # エラーメッセージなどを日本語で返す
+    config.i18n.default_locale = :ja
+
     # ActiveStorageの設定
     config.active_storage.service = :local
   end

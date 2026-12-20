@@ -1,0 +1,19 @@
+ja:
+  activerecord:
+    attributes:
+      user:
+        email: メールアドレス
+        password: パスワード
+        password_confirmation: パスワード確認
+        first_name: 名前
+        last_name: 苗字
+        phone: 電話番号
+        birth_date: 生年月日
+      address:
+        name: 氏名
+        postal_code: 郵便番号
+        state: 都道府県
+        city: 市区町村
+        address_line_1: 住所1
+        address_line_2: 住所2
+        phone: 電話番号
