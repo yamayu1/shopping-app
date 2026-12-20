@@ -1,8 +1,8 @@
 FactoryBot.define do
   factory :category do
-    name { Faker::Commerce.unique.department }
+    sequence(:name) { |n| "カテゴリ#{n}" }
     description { Faker::Lorem.sentence }
-    slug { Faker::Internet.unique.slug }
+    sequence(:slug) { |n| "category-#{n}" }
     active { true }
 
     trait :inactive do
