@@ -26,7 +26,7 @@ import {
 } from '@mui/icons-material';
 import { Product } from '../types';
 import { productService } from '../services/productService';
-import { formatCurrency, getImageUrl } from '../utils/helpers';
+import { formatCurrency, getImageUrl, getAddToCartErrorMessage } from '../utils/helpers';
 import { ROUTES } from '../utils/constants';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
@@ -35,7 +35,7 @@ const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  const { addToCart } = useCart();
+  const { addToCart, getQuantityInCart } = useCart();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,6 +43,7 @@ const ProductDetailPage: React.FC = () => {
   const [selectedImage, setSelectedImage] = useState<number>(0);
   const [quantity, setQuantity] = useState(1);
   const [addingToCart, setAddingToCart] = useState(false);
+  const [cartError, setCartError] = useState<string | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -77,21 +78,22 @@ const ProductDetailPage: React.FC = () => {
     try {
       setAddingToCart(true);
       await addToCart(product.id, quantity);
-      setError(null);
       navigate(ROUTES.CART);
       // // 成功メッセージを表示
       // alert('カートに追加しました');
     } catch (err: any) {
       console.error('カート追加エラー:', err);
-      setError('カートへの追加に失敗しました');
+      setCartError(getAddToCartErrorMessage(err));
     } finally {
       setAddingToCart(false);
     }
   };
 
+  const maxQuantity = product ? product.stock_quantity - getQuantityInCart(product.id) : 0;
+
   const handleQuantityChange = (delta: number) => {
     const newQuantity = quantity + delta;
-    if (newQuantity >= 1 && product && newQuantity <= product.stock_quantity) {
+    if (newQuantity >= 1 && newQuantity <= maxQuantity) {
       setQuantity(newQuantity);
     }
   };
@@ -125,15 +127,16 @@ const ProductDetailPage: React.FC = () => {
 
   const isOutOfStock = product.stock_quantity <= 0;
   const isInactive = !product.is_active;
-  const canAddToCart = !isOutOfStock && !isInactive;
+  const isCartFull = !isOutOfStock && maxQuantity <= 0;
+  const canAddToCart = !isOutOfStock && !isInactive && !isCartFull;
   const primaryImage = product.images?.[selectedImage] || product.images?.[0];
 
   return (
     <Container maxWidth="lg">
       <Box sx={{ py: 4 }}>
-        {error && (
-          <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>
-            {error}
+        {cartError && (
+          <Alert severity="error" sx={{ mb: 3 }} onClose={() => setCartError(null)}>
+            {cartError}
           </Alert>
         )}
 
@@ -307,7 +310,7 @@ const ProductDetailPage: React.FC = () => {
                     />
                     <IconButton
                       onClick={() => handleQuantityChange(1)}
-                      disabled={quantity >= product.stock_quantity}
+                      disabled={quantity >= maxQuantity}
                       size="small"
                     >
                       <Add />
@@ -334,10 +337,12 @@ const ProductDetailPage: React.FC = () => {
             >
               {addingToCart
                 ? 'カートに追加中...'
-                : !canAddToCart
-                ? isInactive
-                  ? '販売停止中'
-                  : '在庫切れ'
+                : isInactive
+                ? '販売停止中'
+                : isOutOfStock
+                ? '在庫切れ'
+                : isCartFull
+                ? '在庫の上限までカートに入っています'
                 : 'カートに追加'}
             </Button>
 

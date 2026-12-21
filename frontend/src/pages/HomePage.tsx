@@ -12,14 +12,16 @@ import {
 // import { ArrowForward } from '@mui/icons-material';
 import { Product, Category } from '../types';
 import { productService } from '../services/productService';
-import { cartService } from '../services/cartService';
+import { getAddToCartErrorMessage } from '../utils/helpers';
 import ProductCard from '../components/products/ProductCard';
 import { ROUTES } from '../utils/constants';
 import { useAuth } from '../contexts/AuthContext';
+import { useCart } from '../contexts/CartContext';
 
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const { addToCart, getQuantityInCart } = useCart();
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,10 +67,10 @@ const HomePage: React.FC = () => {
 
     try {
       setAddToCartLoading(product.id);
-      await cartService.addItem(product.id, 1);
+      await addToCart(product.id, 1);
     } catch (err: any) {
       console.error('カートへの追加失敗:', err);
-      setError('カートへの追加に失敗しました');
+      setError(getAddToCartErrorMessage(err));
     } finally {
       setAddToCartLoading(null);
     }
@@ -168,6 +170,7 @@ const HomePage: React.FC = () => {
                   <ProductCard
                     product={product}
                     onAddToCart={handleAddToCart}
+                    quantityInCart={getQuantityInCart(product.id)}
                   />
                 </Grid>
               ))}

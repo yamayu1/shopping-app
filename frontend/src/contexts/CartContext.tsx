@@ -15,6 +15,7 @@ interface CartContextType {
   removeItem: (itemId: number) => Promise<void>;
   clearCart: () => Promise<void>;
   clearError: () => void;
+  getQuantityInCart: (productId: number) => number;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -93,6 +94,11 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+ const getQuantityInCart = (productId: number): number => {
+  const cartItem = cart?.items?.find((item) => item.product_id === productId);
+  return cartItem ? cartItem.quantity : 0;
+ };
+
   const itemCount = cart?.items?.reduce((total, item) => total + item.quantity, 0) || 0;
   const totalAmount = cart?.total_price || 0;
 
@@ -110,6 +116,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         removeItem,
         clearCart: clearCartAction,
         clearError: () => setError(null),
+        getQuantityInCart,
       }}
     >
       {children}

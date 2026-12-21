@@ -49,4 +49,48 @@ class CartsControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal 200, response.status
   end
+  
+  def test_add_item_fails_when_stock_is_insufficient
+    post '/api/cart/items', params: {
+      product_id: @product.id,
+      quantity: 11
+    }.to_json, headers: @headers
+
+    assert_equal 400, response.status
+    assert_equal '在庫不足のため、カートに追加できませんでした。', json_response[:message]
+  end
+
+  def test_add_item_fails_when_total_with_cart_exceeds_stock
+    @user.cart.add_item(@product, 8)
+
+    post '/api/cart/items', params: {
+      product_id: @product.id,
+      quantity: 3
+    }.to_json, headers: @headers
+
+    assert_equal 400, response.status
+    assert_equal '在庫不足のため、カートに追加できませんでした。', json_response[:message]
+  end
+
+  def test_add_item_fails_when_product_is_inactive
+    @product.update!(is_active: false)
+
+    post '/api/cart/items', params: {
+      product_id: @product.id,
+      quantity: 1
+    }.to_json, headers: @headers
+
+    assert_equal 400, response.status
+    assert_equal '販売停止中のため、カートに追加できませんでした。', json_response[:message]
+  end
+
+  def test_add_item_fails_when_product_not_found
+    post '/api/cart/items', params: {
+      product_id: 0,
+      quantity: 1
+    }.to_json, headers: @headers
+
+    assert_equal 404, response.status
+  end
+
 end

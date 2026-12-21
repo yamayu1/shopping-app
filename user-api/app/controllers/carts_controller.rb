@@ -13,13 +13,19 @@ class CartsController < ApplicationController
     if quantity <= 0
       return render_error('Quantity must be greater than 0', :bad_request)
     end
-    
+
+    # 販売停止中の商品はカートに追加できない
+    unless product.active?
+      return render_error('販売停止中のため、カートに追加できませんでした。', :bad_request)
+    end
+
     if current_user.cart.add_item(product, quantity)
       render_success({
         cart: cart_data(current_user.cart.reload)
       }, 'Item added to cart')
     else
-      render_error('Unable to add item to cart. Check stock availability.', :bad_request)
+      # 販売停止中は上でチェックしているので、ここで失敗するのは在庫が足りない場合
+      render_error('在庫不足のため、カートに追加できませんでした。', :bad_request)
     end
   end
 
@@ -45,7 +51,7 @@ class CartsController < ApplicationController
       cart: cart_data(current_user.cart.reload)
     }, 'Item removed from cart')
   end
-
+  
   def destroy
     current_user.cart.clear
     

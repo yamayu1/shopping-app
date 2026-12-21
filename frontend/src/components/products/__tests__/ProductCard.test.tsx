@@ -67,6 +67,20 @@ describe('ProductCard', () => {
     expect(addButton).toBeDisabled();
   });
 
+  it('disables add to cart button when cart already has all stock', () => {
+    renderWithRouter(<ProductCard product={mockProduct} quantityInCart={20} />);
+
+    const addButton = screen.getByRole('button', { name: '在庫の上限までカートに入っています' });
+    expect(addButton).toBeDisabled();
+  });
+
+  it('enables add to cart button when cart has less than stock', () => {
+    renderWithRouter(<ProductCard product={mockProduct} quantityInCart={19} />);
+
+    const addButton = screen.getByRole('button', { name: 'カートに追加' });
+    expect(addButton).toBeEnabled();
+  });
+
   it('calls onAddToCart when add to cart button is clicked', () => {
     const mockOnAddToCart = jest.fn();
     renderWithRouter(
