@@ -17,11 +17,13 @@ import { formatCurrency, getImageUrl } from '../../utils/helpers';
 interface ProductCardProps {
   product: Product;
   onAddToCart?: (product: Product) => void;
+  quantityInCart?: number;
 }
 
-const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
+const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, quantityInCart = 0 }) => {
   const navigate = useNavigate();
   const isOutOfStock = product.stock_quantity <= 0;
+  const isCartFull = !isOutOfStock && quantityInCart >= product.stock_quantity;
 
   const handleClick = () => {
     navigate(`/products/${product.id}`);
@@ -126,9 +128,9 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
           fullWidth
           startIcon={<ShoppingCart />}
           onClick={handleAddToCart}
-          disabled={isOutOfStock}
+          disabled={isOutOfStock || isCartFull}
         >
-          カートに追加
+          {isCartFull ? '在庫の上限までカートに入っています' : 'カートに追加'}
         </Button>
       </CardActions>
     </Card>

@@ -68,6 +68,7 @@ describe('Header', () => {
       removeItem: jest.fn(),
       clearCart: jest.fn(),
       clearError: jest.fn(),
+      getQuantityInCart: jest.fn(),
     });                                           
   });
   it('renders the app logo', () => {

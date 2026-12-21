@@ -23,11 +23,12 @@ import ProductFilters from '../components/products/ProductFilters';
 import { ROUTES } from '../utils/constants';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
+import { getAddToCartErrorMessage } from '../utils/helpers';
 
 const ProductsPage: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  const { addToCart } = useCart();
+  const { addToCart, getQuantityInCart } = useCart();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [searchParams, setSearchParams] = useSearchParams();
@@ -115,7 +116,7 @@ const ProductsPage: React.FC = () => {
       navigate(ROUTES.CART);
     } catch (err: any) {
       console.error('カート追加エラー:', err);
-      setError('カートへの追加に失敗しました');
+      setError(getAddToCartErrorMessage(err));
     }
   };
 
@@ -240,6 +241,7 @@ const ProductsPage: React.FC = () => {
                       <ProductCard
                         product={product}
                         onAddToCart={handleAddToCart}
+                        quantityInCart={getQuantityInCart(product.id)}
                       />
                     </Grid>
                   ))}

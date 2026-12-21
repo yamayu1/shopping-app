@@ -121,6 +121,20 @@ export const getErrorMessage = (error: any): string => {
   return 'エラーが発生しました';
 };
 
+export const getAddToCartErrorMessage = (error: any): string => {
+  const status = error?.response?.status;
+
+  if (status === 400 && error?.response?.data?.message) {
+    return error.response.data.message;
+  }
+
+  if (status === 404) {
+    return '商品が見つからないため、カートに追加できませんでした。';
+  }
+
+  return 'カートに追加できませんでした。時間をおいて再度お試しください。';
+};
+
 export const calculateCartTotal = (items: Array<{ price: number; quantity: number }>): number => {
   return items.reduce((total, item) => total + (item.price * item.quantity), 0);
 };

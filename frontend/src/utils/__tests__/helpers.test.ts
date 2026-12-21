@@ -8,6 +8,7 @@ import {
   calculateCartTotal,
   calculateTax,
   calculateShipping,
+  getAddToCartErrorMessage,
 } from '../helpers';
 
 describe('helpers', () => {
@@ -100,6 +101,25 @@ describe('helpers', () => {
         expect(calculateShipping(3000)).toBe(500);
         expect(calculateShipping(0)).toBe(500);
       });
+    });
+  });
+
+  describe('getAddToCartErrorMessage', () => {
+    it('returns the API message for a 400 error', () => {
+      const error = {
+        response: { status: 400, data: { message: '在庫不足のため、カートに追加できませんでした。' } },
+      };
+      expect(getAddToCartErrorMessage(error)).toBe('在庫不足のため、カートに追加できませんでした。');
+    });
+
+    it('returns the not found message for a 404 error', () => {
+      const error = { response: { status: 404, data: { error: '見つかりませんでした' } } };
+      expect(getAddToCartErrorMessage(error)).toBe('商品が見つからないため、カートに追加できませんでした。');
+    });
+
+    it('returns the retry message for other errors', () => {
+      const error = { message: 'Network Error' };
+      expect(getAddToCartErrorMessage(error)).toBe('カートに追加できませんでした。時間をおいて再度お試しください。');
     });
   });
 });
