@@ -52,16 +52,25 @@ const passwordSchema = yup.object({
   new_password_confirmation: yup.string().oneOf([yup.ref('new_password')], 'パスワードが一致しません').required('パスワード確認は必須です'),
 });
 
+// 住所の各項目の最大文字数（DBの列が255文字までのため）
+const ADDRESS_MAX_LENGTH = 255;
+// 電話番号のルール（ハイフンありの形式に統一する）
+const PHONE_PATTERN = /^0\d{1,4}-\d{1,4}-\d{4}$/;
+// 全角の数字とハイフンを半角に変換する（郵便番号・電話番号用）
+const toHalfWidth = (value: string) =>
+  value
+    .replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0))
+    .replace(/[\uFF0D\u30FC\u2015\u2010\u2212\u2013\u2014\uFF70]/g, '-');
 const addressSchema = yup.object({
-  first_name: yup.string().required('名を入力してください'),
-  last_name: yup.string().required('姓を入力してください'),
-  address_line_1: yup.string().required('住所を入力してください'),
-  address_line_2: yup.string(),
-  city: yup.string().required('市区町村を入力してください'),
-  state: yup.string().required('都道府県を入力してください'),
-  postal_code: yup.string().required('郵便番号を入力してください'),
+  first_name: yup.string().trim().required('名を入力してください').max(VALIDATION_RULES.NAME_MAX_LENGTH, `名は${VALIDATION_RULES.NAME_MAX_LENGTH}文字以下で入力してください`),
+  last_name: yup.string().trim().required('姓を入力してください').max(VALIDATION_RULES.NAME_MAX_LENGTH, `姓は${VALIDATION_RULES.NAME_MAX_LENGTH}文字以下で入力してください`),
+  address_line_1: yup.string().trim().required('住所を入力してください').max(ADDRESS_MAX_LENGTH, `住所は${ADDRESS_MAX_LENGTH}文字以下で入力してください`),
+  address_line_2: yup.string().trim().max(ADDRESS_MAX_LENGTH, `住所2は${ADDRESS_MAX_LENGTH}文字以下で入力してください`),
+  city: yup.string().trim().required('市区町村を入力してください').max(ADDRESS_MAX_LENGTH, `市区町村は${ADDRESS_MAX_LENGTH}文字以下で入力してください`),
+  state: yup.string().trim().required('都道府県を入力してください').max(ADDRESS_MAX_LENGTH, `都道府県は${ADDRESS_MAX_LENGTH}文字以下で入力してください`),
+  postal_code: yup.string().trim().transform((value) => (typeof value === 'string' ? toHalfWidth(value) : value)).required('郵便番号を入力してください').matches(/^\d{3}-\d{4}$/, '郵便番号は「123-4567」の形式で入力してください'),
   country: yup.string().required('国を入力してください'),
-  phone: yup.string().matches(VALIDATION_RULES.PHONE, '正しい電話番号を入力してください'),
+  phone: yup.string().trim().transform((value) => (typeof value === 'string' ? toHalfWidth(value) : value)).required('電話番号を入力してください').matches(PHONE_PATTERN, '電話番号は「090-1234-5678」のようにハイフンを入れて入力してください'),
 });
 
 const ProfilePage: React.FC = () => {
@@ -72,6 +81,7 @@ const ProfilePage: React.FC = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAddressForm, setShowAddressForm] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState<number | null>(null);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -173,6 +183,35 @@ const ProfilePage: React.FC = () => {
     }
   };
 
+  const openNewAddressForm = () => {
+    setEditingAddressId(null);
+    addressForm.reset();
+    setShowAddressForm(true);
+  };
+
+  const handleEditAddress = (address: Address) => {
+    setEditingAddressId(address.id!);
+    addressForm.reset({
+      last_name: address.last_name,
+      first_name: address.first_name,
+      postal_code: address.postal_code,
+      state: address.prefecture,
+      city: address.city,
+      address_line_1: address.address_line1,
+      address_line_2: address.address_line2 || '',
+      country: '日本',
+      phone: address.phone || '',
+    });
+    setShowAddressForm(true);
+  };
+
+  // キャンセル・保存後：フォームを閉じて中身を空に戻す
+  const closeAddressForm = () => {
+    setShowAddressForm(false);
+    setEditingAddressId(null);
+    addressForm.reset();
+  };
+
   const handleAddressSubmit = async (data: any) => {
     try {
       setLoading(true);
@@ -184,13 +223,19 @@ const ProfilePage: React.FC = () => {
         address_line2: data.address_line_2 || data.address_line2,
         is_default: addresses.length === 0,
       };
-      await addressService.createAddress(addressData);
+
+      if (editingAddressId) {
+        await addressService.updateAddress(editingAddressId, addressData);
+        setSuccess('住所を更新しました');
+      } else {
+        await addressService.createAddress(addressData);
+        setSuccess('住所を追加しました');
+      }
+
       await loadAddresses();
-      setShowAddressForm(false);
-      addressForm.reset();
-      setSuccess('住所を追加しました');
+      closeAddressForm();
     } catch (err: any) {
-      setError('住所の追加に失敗しました');
+      setError(editingAddressId ? '住所の更新に失敗しました' : '住所の追加に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -340,7 +385,7 @@ const ProfilePage: React.FC = () => {
                 <Button
                   variant="contained"
                   startIcon={<Add />}
-                  onClick={() => setShowAddressForm(!showAddressForm)}
+                  onClick={openNewAddressForm}
                 >
                   新しい住所を追加
                 </Button>
@@ -350,7 +395,7 @@ const ProfilePage: React.FC = () => {
                 <Card sx={{ mb: 3, bgcolor: 'grey.50' }}>
                   <CardContent>
                     <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 600 }}>
-                      新しい住所
+                      {editingAddressId ? '住所を編集' : '新しい住所'}
                     </Typography>
                     <Box component="form" onSubmit={addressForm.handleSubmit(handleAddressSubmit)}>
                       <Grid container spacing={2}>
@@ -394,10 +439,11 @@ const ProfilePage: React.FC = () => {
                               <TextField
                                 {...field}
                                 label="郵便番号"
+                                placeholder="123-4567"
                                 fullWidth
                                 size="small"
                                 error={!!addressForm.formState.errors.postal_code}
-                                helperText={addressForm.formState.errors.postal_code?.message}
+                                helperText={addressForm.formState.errors.postal_code?.message || '例：123-4567'}
                               />
                             )}
                           />
@@ -460,6 +506,8 @@ const ProfilePage: React.FC = () => {
                                 label="住所2（建物名・部屋番号など）"
                                 fullWidth
                                 size="small"
+                                error={!!addressForm.formState.errors.address_line_2}
+                                helperText={addressForm.formState.errors.address_line_2?.message}
                               />
                             )}
                           />
@@ -472,10 +520,11 @@ const ProfilePage: React.FC = () => {
                               <TextField
                                 {...field}
                                 label="電話番号"
+                                placeholder="090-1234-5678"
                                 fullWidth
                                 size="small"
                                 error={!!addressForm.formState.errors.phone}
-                                helperText={addressForm.formState.errors.phone?.message}
+                                helperText={addressForm.formState.errors.phone?.message || '例：090-1234-5678'}
                               />
                             )}
                           />
@@ -484,9 +533,9 @@ const ProfilePage: React.FC = () => {
 
                       <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
                         <Button variant="contained" type="submit" disabled={loading}>
-                          追加
+                          {editingAddressId ? '更新' : '追加'}
                         </Button>
-                        <Button variant="outlined" onClick={() => setShowAddressForm(false)}>
+                        <Button variant="outlined" onClick={closeAddressForm}>
                           キャンセル
                         </Button>
                       </Box>
@@ -502,7 +551,7 @@ const ProfilePage: React.FC = () => {
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
                         <Box>
                           <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                            {address.first_name} {address.last_name}
+                            {address.last_name} {address.first_name}
                             {address.is_default && (
                               <Typography component="span" variant="caption" color="primary" sx={{ ml: 1, px: 1, py: 0.5, bgcolor: 'primary.50', borderRadius: 1 }}>
                                 デフォルト
@@ -528,6 +577,9 @@ const ProfilePage: React.FC = () => {
                               デフォルトに設定
                             </Button>
                           )}
+                          <IconButton size="small" onClick={() => handleEditAddress(address)} aria-label="住所を編集">
+                            <Edit />
+                          </IconButton>
                           <IconButton size="small" onClick={() => handleDeleteAddress(address.id!)} color="error">
                             <Delete />
                           </IconButton>

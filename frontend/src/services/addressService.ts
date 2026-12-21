@@ -3,25 +3,54 @@ import { Address, CreateAddressData } from '../types';
 
 export type { CreateAddressData } from '../types';
 
+const toAddress = (data: any): Address => {
+  const nameParts = (data.name || '').split(' ');
+
+  return {
+    id: data.id,
+    last_name: nameParts[0] || '',
+    first_name: nameParts.slice(1).join(' '),
+    postal_code: data.postal_code,
+    prefecture: data.state || '',
+    city: data.city,
+    address_line1: data.address_line_1,
+    address_line2: data.address_line_2 || '',
+    phone: data.phone,
+    is_default: data.is_default,
+  };
+};
+
+const toApiData = (addressData: CreateAddressData) => ({
+  name: `${addressData.last_name} ${addressData.first_name}`,
+  postal_code: addressData.postal_code,
+  state: addressData.prefecture,
+  city: addressData.city,
+  address_line_1: addressData.address_line1,
+  address_line_2: addressData.address_line2,
+  phone: addressData.phone,
+  is_default: addressData.is_default,
+});
+
 export const addressService = {
   getAddresses: async (): Promise<Address[]> => {
     const { data } = await apiClient.get<any>('/addresses');
-    return data?.addresses || [];
+    const addresses = data?.addresses || [];
+    return addresses.map(toAddress);
   },
 
   getAddressById: async (addressId: number): Promise<Address> => {
     const { data } = await apiClient.get<any>(`/addresses/${addressId}`);
-    return data?.address;
+    return toAddress(data?.address);
   },
 
   createAddress: async (addressData: CreateAddressData): Promise<Address> => {
-    const { data } = await apiClient.post<any>('/addresses', addressData);
-    return data?.address;
+    const { data } = await apiClient.post<any>('/addresses', toApiData(addressData));
+    return toAddress(data?.address);
   },
 
-  updateAddress: async (addressId: number, addressData: Partial<CreateAddressData>): Promise<Address> => {
-    const res = await apiClient.put<any>(`/addresses/${addressId}`, addressData);
-    return res.data?.address;
+  updateAddress: async (addressId: number, addressData: CreateAddressData): Promise<Address> => {
+    const res = await apiClient.put<any>(`/addresses/${addressId}`, toApiData(addressData));
+    return toAddress(res.data?.address);
   },
 
   deleteAddress: async (addressId: number): Promise<void> => {
@@ -30,7 +59,7 @@ export const addressService = {
 
   setDefaultAddress: async (addressId: number): Promise<Address> => {
     const res = await apiClient.put<any>(`/addresses/${addressId}/set_default`);
-    return res.data?.address;
+    return toAddress(res.data?.address);
   },
 
   getDefaultShippingAddress: async (): Promise<Address | null> => {
