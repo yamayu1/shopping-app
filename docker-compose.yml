@@ -48,6 +48,8 @@ services:
       APP_PROTOCOL: ${APP_PROTOCOL}
     ports:
       - "3001:3000"
+    volumes:
+      - ./user-api:/app
     depends_on:
       mysql:
         condition: service_healthy

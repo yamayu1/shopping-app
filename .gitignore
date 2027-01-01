@@ -8,6 +8,7 @@ htmlcov/
 user-api/coverage/
 user-api/.bundle/
 user-api/vendor/bundle/
+user-api/tmp/
 
 # Admin API (Laravel)
 admin-api/coverage/
